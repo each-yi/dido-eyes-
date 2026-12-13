@@ -275,6 +275,7 @@ const srcs = [];
 for (let i = 1; i <= 5; i++) srcs.push(['bg'+i, `assets/${i}F.jpg`]);
 ['player','student','crush','guard','final_crush'].forEach(n => { for (const d of 'LR') srcs.push([n+'_'+d, `assets/${n}_${d}.png`]); });
 [...charNames, 'rival2', 'rival3', 'rival5', 'myeongsun', 'final_crush'].forEach(n => { for (const d of 'LR') srcs.push(['w_'+n+'_'+d, `assets/walk_${n}_${d}.png`]); });
+['student', 'crush', 'final_crush', 'myeongsun'].forEach(n => { for (const d of 'LR') srcs.push(['love_' + n + '_' + d, `assets/love_${n}_${d}.png`]); });   // 공략 후 하트 눈 둥둥 이미지
 let loaded = 0, ready = false;
 function onAllLoaded() {
   ready = true;
@@ -719,7 +720,7 @@ function update(dt) {
   if (g.over) {
     g.over.t += dt;
     if (g.over.kind === 'win' && Math.random() < dt*30) { fx({ k:'heart', ui:true, x: rand(0,W), y: -20, vy: rand(90,200), vx: rand(-30,30), life: 4, max: 4, size: rand(14,30), color: pick(['#ff3fb4','#ff7ac8','#ffb3dd']) }); if (Math.random() < .3) leaves(1, true); }
-    g.followers.forEach(f => { f.phase += dt*6; f.mv = false; f.hop = g.over.kind === 'win' ? Math.abs(Math.sin(f.phase))*14 : 0; tickSay(f, dt); });
+    g.followers.forEach((f, i) => { f.phase += dt*6; f.mv = false; f.hop = floatOf(i, f.scale || 1); tickSay(f, dt); });
     if (g.over.t > 2.8 && !g.over.shown) { g.over.shown = true; startParade(); }   // 엔딩 전 퍼레이드
     return;
   }
@@ -905,6 +906,10 @@ function updRival(r, dt) {
     r.t -= dt; if (r.t <= 0) { r.state = 'walk'; r.tx = rand(450, WW - 80); }
   }
 }
+// 공략 성공 후: 걷기 대신 하트 눈 이미지로 둥둥 (각자 조금씩 다른 타이밍)
+const LOVEKEY = { student: 'student', crush: 'crush', final: 'final_crush', myeongsun: 'myeongsun' };
+const LOVE_SC = 1.08;   // 하트 눈 이미지가 조금 작아서 키 맞춤
+const floatOf = (i, sc = 1) => CH*sc*0.042*Math.sin(T*Math.PI*1.25 - i*1.15);   // 0.8초 주기 → 1.6초 왕복, 줄 순서마다 1.15만큼 어긋남
 function updFollowers(dt) {
   const g = G, tr = g.trail; let j = 1, acc = 0;
   g.followers.forEach((f, i) => {
@@ -912,8 +917,9 @@ function updFollowers(dt) {
     while (j < tr.length) { acc += Math.abs(tr[j].x - tr[j-1].x); if (acc >= want) { tx = tr[j].x; j++; break; } j++; }
     if (j >= tr.length && acc < want) tx = tr[tr.length - 1].x;
     const dx = tx - f.x, step = dx*Math.min(1, dt*10);
-    f.mv = Math.abs(step) > 30*dt; moveBy(f, step);
-    f.dir = f.mv ? Math.sign(dx) : (Math.sign(g.p.x - f.x) || f.dir);
+    const moving = Math.abs(step) > 30*dt; moveBy(f, step);
+    f.dir = moving ? Math.sign(dx) : (Math.sign(g.p.x - f.x) || f.dir);
+    f.mv = false; f.run = false; f.hop = floatOf(i, f.scale || 1);   // 걷기 멈추고 둥둥
     f.phase += dt*2;
     if (f.pop > 0) f.pop -= dt;
     tickSay(f, dt);
@@ -967,8 +973,9 @@ const SX = wx => (wx - camX)*S, SY = wy => (wy - TOP)*S;
 const KEYIMG = { student:'student', crush:'crush', final:'final_crush', final_crush:'final_crush', rival:'rival', guard:'guard', player:'player', rival2:'rival2', rival3:'rival3', rival5:'rival5', myeongsun:'myeongsun' };
 
 function drawShadow(e) {
-  const sc = e.scale || 1; ctx.fillStyle = 'rgba(70,60,60,.28)';
-  ctx.beginPath(); ctx.ellipse(SX(e.x), SY(e.y) + 2, CW*sc*S*0.34, 9, 0, 0, Math.PI*2); ctx.fill();
+  const sc = e.scale || 1, fl = e.state === 'captured' ? 1 - (e.hop || 0)/(CH*sc*0.12) : 1;   // 떠오르면 그림자 작아짐
+  ctx.fillStyle = e.state === 'captured' ? 'rgba(48,28,55,.2)' : 'rgba(70,60,60,.28)';
+  ctx.beginPath(); ctx.ellipse(SX(e.x), SY(e.y) + 2, CW*sc*S*0.34*fl, 9*fl, 0, 0, Math.PI*2); ctx.fill();
 }
 function drawEnt(e, glow) {
   const key = e.skin || KEYIMG[e.type], d = e.dir > 0 ? 'R' : 'L', sc = e.scale || 1;
@@ -992,7 +999,9 @@ function drawEnt(e, glow) {
   ctx.scale(1, breathe);
   if (e.type === 'player' && e.inv > 0 && e.stun <= 0 && Math.floor(T*14) % 2) ctx.globalAlpha = 0.45;
   if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 22; }
-  if (e.mv || !IMG[key + '_' + d]) {   // 걷기 프레임: 이동 거리에 맞춰 0→1→2→3 (정지 그림이 없는 라이벌은 1번 프레임으로 서 있음)
+  const love = e.state === 'captured' && IMG['love_' + LOVEKEY[e.type] + '_' + d];
+  if (love) { const L = k*LOVE_SC; ctx.drawImage(love, -272*L, -744*L, 544*L, 744*L); }   // 하트 눈 둥둥 (이미지 자체가 발밑이 떠 있음)
+  else if (e.mv || !IMG[key + '_' + d]) {   // 걷기 프레임: 이동 거리에 맞춰 0→1→2→3 (정지 그림이 없는 라이벌은 1번 프레임으로 서 있음)
     const ws = WSCALE[key], kw = k*ws, img = IMG['w_' + key + '_' + d], fw = img.width/4;
     const fr = e.mv ? Math.floor(e.wd / (126*CH*sc/744*ws)) % 4 : 1;
     ctx.drawImage(img, fr*fw, 0, fw, img.height, -272*kw, -730*kw, 544*kw, 744*kw);
@@ -1468,6 +1477,13 @@ function updParade(dt) {
   if (!P.done && px - P.n*P.sp > W + 90) { P.done = P.t; P.n ? SFX.success() : SFX.lose(); }
   if (P.done && P.t - P.done > 1.6) startEnding();
 }
+function drawLove(type, dir, x, gy, h, i, glow) {   // 화면 좌표용 하트 눈 둥둥 (README의 draw와 같은 방식)
+  const img = IMG['love_' + LOVEKEY[type] + '_' + (dir > 0 ? 'R' : 'L')]; if (!img) { spr(type, dir, x, gy, h); return; }
+  const dy = h*0.042*Math.sin(T*Math.PI*1.25 - i*1.15), hh = h*LOVE_SC, w = hh*544/744;
+  ctx.fillStyle = 'rgba(48,28,55,.18)'; ctx.beginPath(); ctx.ellipse(x, gy + 2, h*0.18 + dy*0.4, h*0.03, 0, 0, Math.PI*2); ctx.fill();
+  ctx.save(); if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 22; }
+  ctx.drawImage(img, x - w/2, gy - hh + dy, w, hh); ctx.restore();
+}
 function drawParade() {
   const g = G, P = g.parade, t = P.t, px = -90 + P.v*t;
   ebg(g.floor + 1);
@@ -1479,8 +1495,8 @@ function drawParade() {
   // 줄줄이 (뒤에서부터 그려서 앞사람이 위에)
   for (let i = P.n - 1; i >= 0; i--) {
     const f = g.followers[i], x = px - (i + 1)*P.sp; if (x < -120 || x > W + 120) continue;
-    spr(f.type, 1, x, 478 - (i % 2)*6, f.type === 'final' ? 212 : 198, { walk: x/34 + i*1.7, glow: x >= 480 ? 'rgba(255,63,180,.55)' : null });
-    if (x >= 480) heart(x + 6, 250 - (i % 2)*6 + Math.sin(t*6 + i)*3, 15, '#ff3fb4', '#fff', 2);
+    drawLove(f.type, 1, x, 478 - (i % 2)*6, f.type === 'final' ? 212 : 198, i, x >= 480 ? 'rgba(255,63,180,.55)' : null);
+    if (x >= 480) heart(x + 6, 238 - (i % 2)*6 + Math.sin(T*Math.PI*1.25 - i*1.15)*8, 15, '#ff3fb4', '#fff', 2);
   }
   if (px > -120 && px < W + 120) spr('player', 1, px, 482, 214, { walk: px/34, glow: '#ffd23f' });
   if (!P.n && t > 0.8 && px < W - 60) bubbleAt('…아무도 안 따라왔네', clamp(px, 120, W - 120), 238, false, 1);
