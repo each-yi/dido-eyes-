@@ -538,6 +538,7 @@ cv.addEventListener('pointerdown', e => {
   ptr.down = true; ptr.type = e.pointerType === 'touch' ? 'touch' : 'mouse'; ptr.inside = true;
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
   if (mode === 'ending') { finishEnding(); return; }
+  if (mode === 'parade') { SFX.ui(); startEnding(); return; }
   if (mode !== 'play' || !G || G.over) return;
   if (G.duel) { duelClick(); return; }
   if (inRect(HUDBTN.pause, ptr.x, ptr.y)) { pauseGame(); return; }
@@ -568,6 +569,7 @@ addEventListener('keydown', e => {
     else if (k === 'ArrowDown' || k === 's' || k === 'S') { e.preventDefault(); tryStairs(-1); }
     else if (k === 'p' || k === 'P' || k === 'Escape') pauseGame();
   } else if (mode === 'paused' && (k === 'p' || k === 'P' || k === 'Escape')) resumeGame();
+  if (mode === 'parade' && (k === ' ' || k === 'Enter' || k === 'Escape')) { e.preventDefault(); startEnding(); return; }
   if (mode === 'ending' && (k === ' ' || k === 'Enter' || k === 'Escape')) { e.preventDefault(); finishEnding(); }
   if (k === 'Escape' && !$('rate').classList.contains('hidden') && !$('rateLater').disabled) { $('rateLater').click(); return; }
   if ((k === 'm' || k === 'M') && document.activeElement !== $('nameIn')) setMute(!muted);
@@ -718,7 +720,7 @@ function update(dt) {
     g.over.t += dt;
     if (g.over.kind === 'win' && Math.random() < dt*30) { fx({ k:'heart', ui:true, x: rand(0,W), y: -20, vy: rand(90,200), vx: rand(-30,30), life: 4, max: 4, size: rand(14,30), color: pick(['#ff3fb4','#ff7ac8','#ffb3dd']) }); if (Math.random() < .3) leaves(1, true); }
     g.followers.forEach(f => { f.phase += dt*6; f.mv = false; f.hop = g.over.kind === 'win' ? Math.abs(Math.sin(f.phase))*14 : 0; tickSay(f, dt); });
-    if (g.over.t > 2.8 && !g.over.shown) { g.over.shown = true; startEnding(); }
+    if (g.over.t > 2.8 && !g.over.shown) { g.over.shown = true; startParade(); }   // 엔딩 전 퍼레이드
     return;
   }
   if (g.fade) { g.fade.t += dt; if (!g.fade.sw && g.fade.t >= 0.3) { g.fade.sw = true; doFloorSwitch(g.fade.d, g.fade.side); } if (g.fade.t >= 0.6) g.fade = null; }
@@ -1443,6 +1445,62 @@ function drawVideoEnding(e) {
     if (t > 3.6) bubbleAt('평생 모시겠습니다!!', 790, 340, true, 1);
   }
 }
+// ================= 엔딩 전 퍼레이드: 주인공 뒤로 꼬신 사람들이 줄줄이, 가운데를 지날 때마다 카운트 =================
+const PARADE_LBL = { student: ['+1', '#ffe14d'], crush: ['잘생긴 율붕이!', '#ff8fcf'], final: ['1000점 존잘남!!', '#ffd23f'], myeongsun: ['명순이?!', '#ff9ad5'] };
+function startParade() {
+  const g = G; g.fx = [];
+  const n = g.followers.length, sp = 74, len = W + 220 + n*sp;
+  g.parade = { t: 0, n, sp, v: Math.max(320, len/5.5), cnt: 0, pop: 0, done: 0 };
+  mode = 'parade'; humStop();
+}
+function updParade(dt) {
+  const g = G, P = g.parade; P.t += dt; updFx(dt);
+  if (P.pop > 0) P.pop -= dt;
+  const px = -90 + P.v*P.t;
+  const passed = g.followers.filter((f, i) => px - (i + 1)*P.sp >= 480).length;
+  while (P.cnt < passed) {
+    const f = g.followers[P.cnt]; P.cnt++; P.pop = 0.22;
+    tone(520 + Math.min(P.cnt, 28)*34, .09, 'square', .13);
+    const [lbl, col] = PARADE_LBL[f.type] || PARADE_LBL.student;
+    fx({ k:'text', ui:true, text: lbl, x: 480 + (P.cnt % 2 ? 46 : -46), y: 236 - (P.cnt % 2)*30, vy: -55, life: .9, max: .9, size: f.type === 'student' ? 20 : 26, color: col });
+    for (let i = 0; i < 6; i++) { const a = rand(-2.6, -0.5); fx({ k:'heart', ui:true, x: 480 + rand(-20, 20), y: 300, vx: Math.cos(a)*rand(80, 160), vy: Math.sin(a)*rand(120, 220), g: 300, life: .8, max: .8, size: rand(10, 15), color: col }); }
+  }
+  if (!P.done && px - P.n*P.sp > W + 90) { P.done = P.t; P.n ? SFX.success() : SFX.lose(); }
+  if (P.done && P.t - P.done > 1.6) startEnding();
+}
+function drawParade() {
+  const g = G, P = g.parade, t = P.t, px = -90 + P.v*t;
+  ebg(g.floor + 1);
+  ctx.fillStyle = 'rgba(25,10,35,.3)'; ctx.fillRect(0, 0, W, H);
+  // 레드카펫 + 카운트 라인
+  ctx.fillStyle = 'rgba(200,40,70,.75)'; ctx.fillRect(0, 452, W, 46);
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(0, 450, W, 3); ctx.fillRect(0, 497, W, 3);
+  ctx.save(); ctx.setLineDash([8, 8]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,63,180,.7)'; ctx.beginPath(); ctx.moveTo(480, 150); ctx.lineTo(480, 505); ctx.stroke(); ctx.restore();
+  // 줄줄이 (뒤에서부터 그려서 앞사람이 위에)
+  for (let i = P.n - 1; i >= 0; i--) {
+    const f = g.followers[i], x = px - (i + 1)*P.sp; if (x < -120 || x > W + 120) continue;
+    spr(f.type, 1, x, 478 - (i % 2)*6, f.type === 'final' ? 212 : 198, { walk: x/34 + i*1.7, glow: x >= 480 ? 'rgba(255,63,180,.55)' : null });
+    if (x >= 480) heart(x + 6, 250 - (i % 2)*6 + Math.sin(t*6 + i)*3, 15, '#ff3fb4', '#fff', 2);
+  }
+  if (px > -120 && px < W + 120) spr('player', 1, px, 482, 214, { walk: px/34, glow: '#ffd23f' });
+  if (!P.n && t > 0.8 && px < W - 60) bubbleAt('…아무도 안 따라왔네', clamp(px, 120, W - 120), 238, false, 1);
+  // 카운터
+  const sc = 1 + Math.max(0, P.pop)*1.6;
+  rrect(330, 64, 300, 92, 20); ctx.fillStyle = 'rgba(255,250,240,.95)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a1a'; ctx.stroke();
+  otext('꼬신 사람', 480, 86, 18, '#0f6b3a', '#fff', 3);
+  ctx.save(); ctx.translate(480, 126); ctx.scale(sc, sc); otext(`${P.cnt}명`, 0, 0, 46, '#ff3fb4', '#2a1a1a', 8); ctx.restore();
+  if (P.done) {   // 종류별 정리
+    const got = g.got, parts = [['율붕이', got.student], ['잘생긴', got.crush], ['1000점', got.final], ['명순이', got.myeongsun]].filter(a => a[1]).map(a => `${a[0]} ${a[1]}`);
+    const k = Math.min(1, (t - P.done)*4);
+    ctx.save(); ctx.globalAlpha = k; ctx.font = `20px ${FONT}`;
+    const txt = parts.length ? parts.join(' · ') : '다음엔 꼭 꼬셔 보자!', tw = ctx.measureText(txt).width + 40;
+    rrect(480 - tw/2, 172, tw, 40, 20); ctx.fillStyle = '#0f6b3a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#2a1a1a'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 480, 193); ctx.restore();
+  }
+  drawFx(true);
+  ctx.globalAlpha = 0.6 + 0.4*Math.sin(T*5); otext('클릭하면 건너뛰기 ▶', W - 16, H - 20, 17, '#fff', '#2a1a1a', 4, 'right'); ctx.globalAlpha = 1;
+  if (t < 0.35) { ctx.fillStyle = `rgba(10,20,15,${1 - t/0.35})`; ctx.fillRect(0, 0, W, H); }
+}
 function finishEnding() { if (mode !== 'ending') return; SFX.ui(); showEnd(); }
 function updEnding(dt) {
   const e = G.ending; e.t += dt; updFx(dt);
@@ -1711,8 +1769,9 @@ function frame(now) {
   } else {
     if (mode === 'play') update(dt);
     else if (mode === 'ending') updEnding(dt);
+    else if (mode === 'parade') updParade(dt);
     else if (mode === 'end' && !G.ending) updFx(dt);
-    if (G.ending) drawEnding(); else { drawWorld(); drawHUD(); drawOverlays(); }
+    if (G.ending) drawEnding(); else if (mode === 'parade' && G.parade) drawParade(); else { drawWorld(); drawHUD(); drawOverlays(); }
   }
   musicTick();
   requestAnimationFrame(frame);
