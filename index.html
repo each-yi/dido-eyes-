@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>디도에서 눈이 마주쳤다</title>
 <meta name="claude:search" content="A retro side-scrolling browser game in the style of 2000s Flash dating-action games. The player walks a heroine across five library floors with the mouse or touch, holds on male students to fire a pink eye-contact beam, mashes clicks to win duels against a rival, and avoids a patrolling guard who chases anyone running. Comic flat vector art with ginkgo leaves, hearts, a library-card timer and a local high score board.">
+<!-- 방문자·플레이 측정: GoatCounter (쿠키 없음). 대시보드 https://dido-eyes.goatcounter.com -->
+<script data-goatcounter="https://dido-eyes.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
@@ -57,6 +59,13 @@ ol.board .s{color:var(--pink);font-size:20px}
 .rows li{display:flex;justify-content:space-between;padding:3px 2px;border-bottom:2px dotted #e3d4b8}
 .total{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin-top:6px}
 .total b{font-weight:400;font-size:40px;color:var(--pink)}
+#rate .panel{width:470px;text-align:center}
+.stars{display:flex;gap:4px;justify-content:center;margin:6px 0 2px}
+.stars button{font-size:50px;line-height:1;padding:0 4px;min-height:0;border:0;box-shadow:none;background:none;color:#e3d4b8;-webkit-text-stroke:2px var(--ink);transition:transform .1s}
+.stars button:active{transform:scale(.9);box-shadow:none}
+.stars button.on{color:var(--gold)}
+.stars button:hover{transform:scale(1.12)}
+#rateMsg{margin:0 0 4px;font-size:17px}
 #newBest{background:var(--pink);color:#fff;border-radius:8px;padding:0 8px;font-size:15px;margin-left:6px}
 form{display:flex;gap:8px;margin:8px 0 10px}
 input{font:inherit;font-size:18px;border:3px solid var(--ink);border-radius:12px;padding:6px 12px;width:100%;min-height:46px;background:#fff}
@@ -133,6 +142,16 @@ input{font:inherit;font-size:18px;border:3px solid var(--ink);border-radius:12px
      <div class="row" style="margin-top:12px;justify-content:flex-start"><button id="againBtn" class="pink">다시 하기</button><button id="homeBtn">처음으로</button></div>
     </div>
    </div>
+  </div>
+ </div>
+ <div id="rate" class="screen dim hidden">
+  <div class="panel">
+   <h2>이 게임, <b>몇 점</b>?</h2>
+   <p id="rateMsg">벌써 3판째 플레이! 별점 하나만 남겨 주세요</p>
+   <div class="stars" id="stars" role="radiogroup" aria-label="별점 5점 만점">
+    <button data-v="1" role="radio" aria-label="1점">★</button><button data-v="2" role="radio" aria-label="2점">★</button><button data-v="3" role="radio" aria-label="3점">★</button><button data-v="4" role="radio" aria-label="4점">★</button><button data-v="5" role="radio" aria-label="5점">★</button>
+   </div>
+   <div class="row" style="margin-top:12px"><button id="rateSend" class="pink" disabled>보내기</button><button id="rateLater">다음에</button></div>
   </div>
  </div>
 </div>
@@ -532,6 +551,7 @@ addEventListener('keydown', e => {
     else if (k === 'p' || k === 'P' || k === 'Escape') pauseGame();
   } else if (mode === 'paused' && (k === 'p' || k === 'P' || k === 'Escape')) resumeGame();
   if (mode === 'ending' && (k === ' ' || k === 'Enter' || k === 'Escape')) { e.preventDefault(); finishEnding(); }
+  if (k === 'Escape' && !$('rate').classList.contains('hidden') && !$('rateLater').disabled) { $('rateLater').click(); return; }
   if ((k === 'm' || k === 'M') && document.activeElement !== $('nameIn')) setMute(!muted);
 });
 addEventListener('blur', () => { if (mode === 'play' && G && !G.over) pauseGame(); });
@@ -1567,10 +1587,38 @@ function drawEnding() {
 }
 
 // ================= 화면 전환 =================
-function hideAll() { ['title', 'help', 'rank', 'pause', 'end'].forEach(id => $(id).classList.add('hidden')); }
+// ================= 방문자·플레이 측정 (GoatCounter) + 별점 =================
+// 방문자 수: 페이지가 열릴 때 GoatCounter가 자동 집계. 아래는 이벤트(플레이 시작/종료, 엔딩, 별점).
+function track(path, title) { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path, title: title || path, event: true }); } catch (e) {} }
+const lsNum = k => { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+const RATE_AFTER = 3;   // 이 기기에서 3판 이상 끝낸 플레이어에게 별점 요청
+let rateV = 0;
+function setStars(v) { document.querySelectorAll('#stars button').forEach(b => { const on = +b.dataset.v <= v; b.classList.toggle('on', on); b.setAttribute('aria-checked', +b.dataset.v === v ? 'true' : 'false'); }); }
+function openRate() {
+  if (mode !== 'end' || lsNum('ddo-rated')) return;
+  rateV = 0; setStars(0); $('rateSend').disabled = true; $('rateLater').disabled = false;
+  $('rateMsg').textContent = `벌써 ${lsNum('ddo-plays')}판째 플레이! 별점 하나만 남겨 주세요`;
+  $('rate').classList.remove('hidden'); SFX.pop();
+  setTimeout(() => { const b = document.querySelector('#stars button[data-v="5"]'); if (b) b.focus(); }, 30);
+}
+function closeRate() { $('rate').classList.add('hidden'); if (mode === 'end') $('nameIn').focus(); }
+document.querySelectorAll('#stars button').forEach(b => {
+  b.onclick = () => { rateV = +b.dataset.v; setStars(rateV); $('rateSend').disabled = false; SFX.ui(); };
+  b.onmouseenter = () => setStars(+b.dataset.v);
+  b.onmouseleave = () => setStars(rateV);
+});
+$('rateSend').onclick = () => {
+  if (!rateV) return;
+  track(`rating/${rateV}`, `별점 ${rateV}점`); lsSet('ddo-rated', rateV);
+  $('rateMsg').textContent = `고마워요! ${'★'.repeat(rateV)}${'☆'.repeat(5 - rateV)}`; $('rateSend').disabled = true; $('rateLater').disabled = true;
+  SFX.success(); setTimeout(closeRate, 1300);
+};
+$('rateLater').onclick = () => { lsSet('ddo-rate-next', lsNum('ddo-plays') + RATE_AFTER); SFX.ui(); closeRate(); };   // 3판 뒤에 다시 물어봄
+function hideAll() { ['title', 'help', 'rank', 'pause', 'end', 'rate'].forEach(id => $(id).classList.add('hidden')); }
 function startGame() {
   if (!ready) return;
-  audioInit(); SFX.ui(); hideAll(); newGame(); mode = 'play'; last = performance.now(); musicStart();
+  audioInit(); SFX.ui(); hideAll(); newGame(); track('play/start', '게임 시작'); mode = 'play'; last = performance.now(); musicStart();
 }
 function pauseGame() { if (mode !== 'play') return; mode = 'paused'; endGaze(); musicStop(); $('pause').classList.remove('hidden'); $('resumeBtn').focus(); }
 function resumeGame() { $('pause').classList.add('hidden'); mode = 'play'; last = performance.now(); musicStart(); }
@@ -1581,6 +1629,9 @@ function showEnd() {
   const g = G, { eb, total, title } = g.result || (g.result = calcResult());
   const prevBest = bestScore(); if (total > prevBest) setBest(total);
   lastRun = { score: total, title, saved: false };
+  const plays = lsNum('ddo-plays') + 1; lsSet('ddo-plays', plays);
+  track('play/end', '게임 끝까지 플레이'); track(`ending/${g.result.tier + 1}`, `엔딩: ${title}`);
+  if (plays >= RATE_AFTER && !lsNum('ddo-rated') && plays >= lsNum('ddo-rate-next')) setTimeout(openRate, 900);
   $('endHead').innerHTML = g.msWon ? '히든 <b>엔딩!</b>' : '반납 <b>시간!</b>';
   $('endSub').textContent = g.msWon ? '명순이랑 짱친 먹은 당신… 디도의 진정한 인싸!' : `90초 동안 ${g.captured}명을 꼬셨어요!`;
   $('endTitle').textContent = title;
