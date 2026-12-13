@@ -41,6 +41,17 @@ button:disabled{opacity:.6;cursor:wait}
 .help{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 22px;font-size:16px;line-height:1.4}
 .help div{background:#fff;border:2px solid #e3d4b8;border-radius:12px;padding:8px 12px}
 .help b{color:var(--pink);font-weight:400;font-size:18px}
+#help .panel{width:760px}
+#help h2 small{font-size:18px;color:#7a6a5a;margin-left:6px}
+.help.hp{min-height:290px;align-content:start;font-size:17px;line-height:1.5}
+.help.hp div{padding:10px 14px}
+.help .wide{grid-column:1/-1}
+.hpnav{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.hpnav button{font-size:18px;min-height:40px;padding:4px 18px}
+#hpDots{display:flex;gap:8px}
+.hpnav button:disabled{cursor:default;opacity:.35}
+#hpDots i{width:12px;height:12px;border-radius:50%;background:#e3d4b8;border:2px solid var(--ink)}
+#hpDots i.on{background:var(--pink)}
 .pts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:15px}
 .pts span{background:var(--green);color:#fff;border-radius:20px;padding:3px 12px}
 .close{position:absolute;right:16px;top:14px}
@@ -94,18 +105,25 @@ input{font:inherit;font-size:18px;border:3px solid var(--ink);border-radius:12px
  <div id="help" class="screen dim hidden">
   <div class="panel">
    <button class="close" data-close>닫기</button>
-   <h2>조작법 <b>&amp; 규칙</b></h2>
-   <div class="help">
+   <h2>조작법 <b>&amp; 규칙</b> <small id="hpName"></small></h2>
+   <div class="help hp" data-name="기본 조작">
     <div><b>이동</b><br>마우스를 주인공 왼쪽·오른쪽에 두면 그쪽으로 걸어가요. 멀리 두면 <u>달리기</u>! 모바일은 바닥을 터치하세요.</div>
-    <div><b>눈빛 보내기</b><br>남학생을 <u>꾹 누르고 유지</u>하면 분홍 눈빛 발사. 평범 율붕이 1초, 잘생긴 율붕이 2초, 최종 인기남 3초.</div>
-    <div><b>눈빛 대결</b><br>경쟁 여학생 <u>1명당 10번 연타</u>! 잘생긴 율붕이 곁엔 2~3명(20~30번), 최종 인기남 곁엔 <u>명순이(20번)</u>+여학생 4명, 총 60번 — 대신 시간이 더 넉넉해요. 대결 중엔 시계가 멈춰요. 스페이스바도 OK.</div>
-    <div><b>하트</b><br>눈빛을 보낼 때마다 <u>하트 -1</u>, 공략 성공하면 <u>하트 +2</u>! 하트가 0개면 5초 뒤 1개 충전돼요. 하트 <u>10개 이상</u>이면 1000점 존잘남(곁엔 명순이+4명)이 4층 등에 나타나요 (최대 3명).</div>
-    <div><b>율전 버프</b><br><u>10명 꼬실 때마다</u> 율전 버프 15초! 버프 동안 대결 연타가 <u>원래의 1/5</u>만 필요해요.</div>
-    <div><b>경비 아저씨</b><br>층마다 한 명, 불쑥 순찰을 나와요. 층마다 순찰 구역이 <u>왼쪽/오른쪽으로 번갈아</u> 달라요. 뛰는 걸 보면 추격! 가까울수록 빨라져요. 잡히면 하트 -1. 계단은 안전지대.</div>
-    <div><b>계단</b><br>층 <u>왼쪽·오른쪽 끝</u> 계단에서 ▲▼ 버튼 (키보드 W/S, ↑/↓). 1~4층에서 공략하면 은행잎 도장, 4개 모으면 5층 해금.</div>
-    <div><b>게임 종료</b><br><u>90초가 끝나면 종료</u>! 최종 인기남을 꼬셔도 시간은 계속 흘러요. 꼬신 율붕이는 시간이 지나면 새로 나타나요.</div>
+    <div><b>눈빛 보내기</b><br>남학생을 <u>꾹 누르고 유지</u>하면 분홍 눈빛 발사!<br>평범 율붕이 1초 · 잘생긴 율붕이 2초 · 1000점 남자 3초</div>
+    <div><b>눈빛 대결</b><br>곁의 여학생 <u>1명당 10번 연타</u>, 명순이는 20번! 잘생긴 율붕이 곁엔 2~3명, 1000점 남자 곁엔 명순이+4명(시간 넉넉). 대결 중엔 시계 정지, 스페이스바도 OK.</div>
+    <div><b>계단</b><br>층 <u>왼쪽·오른쪽 끝</u> 계단에서 ▲▼ 버튼 (키보드 W/S, ↑/↓). 1~4층에서 공략하면 은행잎 도장, <u>4개 모으면 5층</u> 해금.</div>
    </div>
-   <div class="pts"><span>평범 율붕이 100</span><span>잘생긴 율붕이 500</span><span>최종 인기남 1,000</span><span>대결 승리 +100</span><span>종료 시 꼬신 남자별 보너스</span></div>
+   <div class="help hp hidden" data-name="하트 &amp; 특별 규칙">
+    <div><b>하트</b><br>눈빛을 보낼 때마다 <u>하트 -1</u>, 공략 성공하면 <u>하트 +2</u>! 하트가 0개면 5초 뒤 1개 충전돼요.</div>
+    <div><b>1000점 존잘남</b><br>하트가 <u>10개 이상</u>이면 4층에 1명은 꼭, 다른 층에도 랜덤으로 나타나요 (최대 3명). 곁엔 명순이+4명!</div>
+    <div><b>율전 버프</b><br><u>10명 꼬실 때마다</u> 15초 동안 율전 버프! 버프 중엔 대결 연타가 <u>원래의 1/5</u>만 필요해요.</div>
+    <div><b>경비 아저씨</b><br>층마다 한 명, 순찰 구역이 <u>왼쪽/오른쪽 번갈아</u> 달라요. 뛰는 걸 보면 추격! 잡히면 하트 -1. 계단은 안전지대.</div>
+   </div>
+   <div class="help hp hidden" data-name="점수 &amp; 엔딩">
+    <div><b>게임 종료</b><br><u>90초가 끝나면 종료</u>! 최종 인기남을 꼬셔도 시간은 계속 흘러요. 꼬신 율붕이는 시간이 지나면 새로 나타나요.</div>
+    <div><b>점수</b><br>평범 율붕이 100 · 잘생긴 율붕이 500 · 1000점 남자 1,000<br>대결 승리 +100 · 끝날 때 꼬신 남자별 보너스</div>
+    <div class="wide"><b>칭호</b><br>1,000 율전 새내기 · 2,500 과팅 섭외 1순위 · 4,000 디도 유명인사 · 5,500 율전 공대 여신 · 7,000 전설의 율전 팜므파탈 · 그리고… <u>숨겨진 엔딩</u>이 있다는 소문이?</div>
+   </div>
+   <div class="hpnav"><button id="hpPrev" aria-label="이전">◀ 이전</button><span id="hpDots"></span><button id="hpNext" class="pink" aria-label="다음">다음 ▶</button></div>
   </div>
  </div>
 
@@ -1659,7 +1677,19 @@ $('saveForm').addEventListener('submit', e => {
   $('endBoard').innerHTML = boardHTML(shown, me); SFX.ui();
 });
 $('startBtn').onclick = startGame;
-$('helpBtn').onclick = () => { audioInit(); SFX.ui(); $('help').classList.remove('hidden'); };
+// 조작법 슬라이드 (3장)
+let hpI = 0; const HP = [...document.querySelectorAll('.hp')];
+function showHelpPage(i) {
+  hpI = clamp(i, 0, HP.length - 1);
+  HP.forEach((el, k) => el.classList.toggle('hidden', k !== hpI));
+  $('hpName').textContent = `${hpI + 1}/${HP.length} · ${HP[hpI].dataset.name}`;
+  $('hpDots').innerHTML = HP.map((_, k) => `<i class="${k === hpI ? 'on' : ''}"></i>`).join('');
+  $('hpPrev').disabled = hpI === 0; $('hpNext').textContent = hpI === HP.length - 1 ? '시작하기 ▶' : '다음 ▶';
+}
+$('hpPrev').onclick = () => { SFX.ui(); showHelpPage(hpI - 1); };
+$('hpNext').onclick = () => { SFX.ui(); if (hpI === HP.length - 1) { $('help').classList.add('hidden'); startGame(); } else showHelpPage(hpI + 1); };
+addEventListener('keydown', e => { if ($('help').classList.contains('hidden')) return; if (e.key === 'ArrowRight') showHelpPage(hpI + 1); else if (e.key === 'ArrowLeft') showHelpPage(hpI - 1); else if (e.key === 'Escape') $('help').classList.add('hidden'); });
+$('helpBtn').onclick = () => { audioInit(); SFX.ui(); showHelpPage(0); $('help').classList.remove('hidden'); };
 $('rankBtn').onclick = () => { audioInit(); SFX.ui(); $('rankList').innerHTML = boardHTML(loadRec(), null); $('rank').classList.remove('hidden'); };
 $('muteBtn').onclick = () => { audioInit(); setMute(!muted); if (!muted && !music.on) musicStart(); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { SFX.ui(); b.closest('.screen').classList.add('hidden'); });
