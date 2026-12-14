@@ -115,7 +115,7 @@ input{font:inherit;font-size:18px;border:3px solid var(--ink);border-radius:12px
    <div class="help hp hidden" data-name="하트 &amp; 특별 규칙">
     <div><b>하트</b><br>눈빛을 보낼 때마다 <u>하트 -1</u>, 공략 성공하면 <u>하트 +2</u>! 하트가 0개면 5초 뒤 1개 충전돼요.</div>
     <div><b>1000점 존잘남</b><br>하트가 <u>10개 이상</u>이면 4층에 1명은 꼭, 다른 층에도 랜덤으로 나타나요 (최대 3명). 곁엔 명순이+4명!</div>
-    <div><b>율전 버프</b><br><u>10명 꼬실 때마다</u> 15초 동안 율전 버프! 버프 중엔 대결 연타가 <u>원래의 1/5</u>만 필요해요.</div>
+    <div><b>율전 버프</b><br><u>10명 꼬실 때마다</u> 15초 동안 율전 버프! 버프 중엔 대결 연타가 <u>원래의 1/5</u>, <u>경비 아저씨도 무효</u>! 마음껏 뛰어요.</div>
     <div><b>경비 아저씨</b><br>층마다 한 명, 순찰 구역이 <u>왼쪽/오른쪽 번갈아</u> 달라요. 뛰는 걸 보면 추격! 잡히면 하트 -1. 계단은 안전지대.</div>
    </div>
    <div class="help hp hidden" data-name="점수 &amp; 엔딩">
@@ -677,7 +677,7 @@ function capture(n, duel) {
     { const p = g.p, cy = p.y - CH*0.5;
       fx({ k:'ring', x: p.x, y: cy, life: .7, max: .7, color: '#ffd23f' }); fx({ k:'ring', x: p.x, y: cy, life: 1, max: 1, color: '#fff3a0' });
       for (let i = 0; i < 22; i++) { const a = i/22*Math.PI*2, sp = rand(220, 380); fx({ k:'leaf', x: p.x, y: cy, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 120, g: 380, life: rand(1, 1.5), max: 1.5, size: rand(14, 22), rot: rand(0, 6), vr: rand(-6, 6) }); } }
-    banner(`율전 버프 발동! ${CFG.buffTime}초 동안 대결 연타 1/${CFG.buffDiv}`, 2.4, true);
+    banner(`율전 버프 발동! ${CFG.buffTime}초 동안 연타 1/${CFG.buffDiv} · 경비 무효`, 2.4, true);
   }
   n.y = n.type === 'final' ? 806 : 798 - (g.followers.length % 2)*8;
   if (g.floor < 4 && !fl.stamped) {
@@ -856,10 +856,12 @@ function updGuard(gd, dt) {
         if (Math.random() < dt*0.12) gd.wait = rand(.6, 1.6);
       }
     }
-    if (p.running && dist < D.range && gd.cool <= 0 && p.inv <= 0 && !SAFE(p.x) && gd.x > -40 && gd.x < WW + 40) {
+    if (p.running && dist < D.range && gd.cool <= 0 && p.inv <= 0 && !(g.buff > 0) && !SAFE(p.x) && gd.x > -40 && gd.x < WW + 40) {
       gd.state = 'alert'; gd.t = .45; gd.chase = 3; gd.dir = Math.sign(p.x - gd.x) || 1;
       say(gd, '거기 학생!', 1.2, true); SFX.alert(); g.shake = Math.max(g.shake, .25);
     }
+  } else if ((gd.state === 'alert' || gd.state === 'chase') && g.buff > 0) {   // 버프 발동하면 추격 포기
+    gd.state = 'patrol'; gd.cool = 1.5; say(gd, '…저 학생은 못 건드리겠군', 1.6);
   } else if (gd.state === 'alert') {
     gd.t -= dt; gd.dir = Math.sign(p.x - gd.x) || gd.dir; if (gd.t <= 0) gd.state = 'chase';
   } else if (gd.state === 'chase') {
@@ -1201,7 +1203,7 @@ function drawHUD() {
   // 율전 버프 표시 (HUD 바로 아래 작게)
   {
     const on = g.buff > 0, left = CFG.buffEvery - g.captured % CFG.buffEvery;
-    const lbl = on ? `율전 버프! 연타 1/${CFG.buffDiv} · ${Math.ceil(g.buff)}초` : `율전 버프까지 ${left}명`;
+    const lbl = on ? `율전 버프! 연타 1/${CFG.buffDiv} · 경비 무효 · ${Math.ceil(g.buff)}초` : `율전 버프까지 ${left}명`;
     ctx.font = `14px ${FONT}`; const tw = ctx.measureText(lbl).width + 20;
     ctx.save(); if (on) { ctx.shadowColor = '#ffd23f'; ctx.shadowBlur = 12 + Math.sin(T*8)*6; }
     rrect(8, 64, tw, 22, 11); ctx.fillStyle = on ? '#ffd23f' : 'rgba(15,60,35,.75)'; ctx.fill();
@@ -1309,7 +1311,7 @@ function drawOverlays() {
     const h = headOf(g.p), x = clamp(SX(h.x), 160, W - 160), y = Math.max(150, SY(h.y) - 70), sc = e < 0.18 ? 0.4 + e/0.18*0.9 : 1.3 - Math.min(0.3, (e - 0.18)*1.5);
     ctx.save(); ctx.globalAlpha = Math.min(1, g.buffFx*3); ctx.translate(x, y); ctx.scale(sc, sc); ctx.rotate(-0.05);
     otext('율전 버프!!', 0, 0, 44, '#ffd23f', '#2a1a1a', 10); otext('율전 버프!!', 0, 0, 44, '#ffd23f', '#fff', 3);
-    otext(`대결 연타 1/${CFG.buffDiv} · ${CFG.buffTime}초`, 0, 38, 20, '#fff', '#2a1a1a', 5);
+    otext(`연타 1/${CFG.buffDiv} · 경비 무효 · ${CFG.buffTime}초`, 0, 38, 20, '#fff', '#2a1a1a', 5);
     ctx.restore();
   }
   // 층 이동 페이드
